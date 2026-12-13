@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Residual-risk auditor for stand-in data</title>
+<link rel="stylesheet" href="tailwind.css">
+<style>
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 400; src: url(fonts/ibm-plex-sans-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 500; src: url(fonts/ibm-plex-sans-latin-500-normal.woff2) format("woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url(fonts/ibm-plex-sans-latin-600-normal.woff2) format("woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 400; src: url(fonts/ibm-plex-sans-latin-ext-400-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+1E00-1EFF; }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 500; src: url(fonts/ibm-plex-sans-latin-ext-500-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+1E00-1EFF; }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url(fonts/ibm-plex-sans-latin-ext-600-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+1E00-1EFF; }
+  @font-face { font-family: "IBM Plex Mono"; font-weight: 400; src: url(fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family: "IBM Plex Mono"; font-weight: 400; src: url(fonts/ibm-plex-mono-latin-ext-400-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+1E00-1EFF; }
+  body { font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif; }
+  .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+  .doc { white-space: pre-wrap; }
+  .sub { background: #efede8; color: #57554f; border-radius: 3px; padding: 0 3px; }
+  .clue { border-bottom: 1.5px dashed #1c1c1a; font-weight: 500; }
+  .gen { background: #e2efeb; color: #0b4f44; border-radius: 3px; padding: 0 3px; }
+  .gen s { color: #8a877f; text-decoration-thickness: 1px; }
+  .bar { position: relative; height: 8px; background: #efede8; border-radius: 4px; }
+  .bar span { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
+  .bar .b0 { background: #b9b5ab; z-index: 2; }
+  .bar .b1 { background: #0f6b5c; z-index: 1; }
+  select:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid #0f6b5c; outline-offset: 2px; }
+  .fade { transition: opacity .18s ease; }
+</style>
+</head>
+<body class="bg-paper text-ink antialiased text-[15px] leading-relaxed">
+<main class="max-w-[1100px] mx-auto px-8">
+
+  <!-- 1. What this is -->
+  <section class="min-h-[640px] pt-16 pb-12 flex flex-col justify-center">
+    <p class="text-sm text-muted">Unofficial demo for Hardshell, built only from public information</p>
+    <h1 class="mt-3 text-[34px] leading-tight font-semibold max-w-[820px]">Stand-ins hide the name. What is left in the text can still point to the person.</h1>
+    <p class="mt-5 text-[17px] text-ink/80 max-w-[760px]">Hardshell replaces names, IDs and dates before text reaches the model provider. The town, the court, the job and the event stay, and together they can single one person out. This residual-risk auditor runs right after substitution. It finds those leftovers, generalises as little as it can, and measures re-identification before and after.</p>
+    <div class="mt-10 grid grid-cols-3 gap-5">
+      <div class="bg-white border border-line rounded-lg p-5">
+        <p class="text-sm text-muted">Cases re-identified by a linkage attack</p>
+        <p class="mt-2 text-[28px] font-semibold">{{TOP1_B}} <span class="text-muted font-normal">→</span> {{TOP1_A}}</p>
+        <p class="mt-1 text-sm text-muted">top-1 match among {{POOL}} cases</p>
+      </div>
+      <div class="bg-white border border-line rounded-lg p-5">
+        <p class="text-sm text-muted">Quasi-identifiers fully covered</p>
+        <p class="mt-2 text-[28px] font-semibold">{{Q_B}} <span class="text-muted font-normal">→</span> {{Q_A}}</p>
+        <p class="mt-1 text-sm text-muted">every mention of the entity, TAB scorer</p>
+      </div>
+      <div class="bg-white border border-line rounded-lg p-5">
+        <p class="text-sm text-muted">Direct identifiers covered</p>
+        <p class="mt-2 text-[28px] font-semibold">{{D_B}} <span class="text-muted font-normal">→</span> {{D_A}}</p>
+        <p class="mt-1 text-sm text-muted">no loss on what substitution already does</p>
+      </div>
+    </div>
+    <p class="mt-6 text-sm text-muted">{{N_TEST}} held-out European Court of Human Rights judgments from the Text Anonymization Benchmark, tuned on a separate 127. <a class="text-accent underline underline-offset-2" href="#results">How it was measured</a></p>
+  </section>
+
+  <!-- 2. Before / after on a real case -->
+  <section id="case" class="py-12 border-t border-line">
+    <div class="flex items-end justify-between gap-6">
+      <div>
+        <h2 class="text-[22px] font-semibold">Substitution alone leaves this case findable</h2>
+        <p class="mt-1 text-muted">Left: what the model provider receives today. Right: the same text after the auditor. Pick any of the {{N_TEST}} test cases.</p>
+      </div>
+      <label class="shrink-0 text-sm text-muted">Case
+        <select id="pick" class="ml-2 bg-white border border-line rounded-md px-2.5 py-1.5 text-ink text-sm mono"></select>
+      </label>
+    </div>
+    <div class="mt-6 grid grid-cols-2 gap-5">
+      <div class="bg-white border border-line rounded-lg flex flex-col">
+        <div class="px-5 py-3 border-b border-line flex justify-between text-sm">
+          <span class="font-medium">Substitution only</span>
+          <span><span class="sub">stand-in</span> &nbsp;<span class="clue">left in</span></span>
+        </div>
+        <div id="before" class="doc fade px-5 py-4 text-[14px] h-[360px] overflow-auto"></div>
+        <div class="px-5 py-3 border-t border-line text-sm">
+          <p><span class="text-muted">Linkage attack:</span> <span id="rb" class="font-medium"></span></p>
+          <p class="mt-0.5"><span class="text-muted">Matched on:</span> <span id="eb" class="mono text-[13px]"></span></p>
+        </div>
+      </div>
+      <div class="bg-white border border-line rounded-lg flex flex-col">
+        <div class="px-5 py-3 border-b border-line flex justify-between text-sm">
+          <span class="font-medium">With the auditor</span>
+          <span><span class="gen"><s>original</s> generalised</span></span>
+        </div>
+        <div id="after" class="doc fade px-5 py-4 text-[14px] h-[360px] overflow-auto"></div>
+        <div class="px-5 py-3 border-t border-line text-sm">
+          <p><span class="text-muted">Linkage attack:</span> <span id="ra" class="font-medium"></span></p>
+          <p class="mt-0.5"><span class="text-muted">Matched on:</span> <span id="ea" class="mono text-[13px]"></span></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. The per-document report -->
+  <section class="py-12 border-t border-line">
+    <h2 class="text-[22px] font-semibold">Every change has a reason a security reviewer can check</h2>
+    <p class="mt-1 text-muted max-w-[820px]">Each entity gets a risk score (how likely annotators would call it identifying) and a rarity (how many of the {{POOL}} cases share the value). It is generalised to the first level that at least {{K}} cases share. If rare values remain, the document is over its exposure budget and the next cheapest change is made.</p>
+    <div class="mt-6 grid grid-cols-[1fr_260px] gap-5">
+      <div class="bg-white border border-line rounded-lg overflow-hidden">
+        <table class="w-full text-sm">
+          <thead><tr class="text-left text-[11px] uppercase tracking-wide text-muted border-b border-line">
+            <th class="font-medium px-4 py-2.5">Value</th><th class="font-medium px-3 py-2.5">Kind</th>
+            <th class="font-medium px-3 py-2.5 text-right">Risk</th><th class="font-medium px-3 py-2.5 text-right">Cases sharing it</th>
+            <th class="font-medium px-4 py-2.5">Action</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="flex flex-col gap-4">
+        <div class="bg-white border border-line rounded-lg p-4">
+          <p class="text-sm text-muted">Identifying exposure</p>
+          <p class="mt-1 text-[22px] font-semibold"><span id="xb"></span> <span class="text-muted font-normal">→</span> <span id="xa"></span> bits</p>
+          <p class="mt-1 text-sm text-muted">rare values left, weighted by risk</p>
+        </div>
+        <div class="bg-white border border-line rounded-lg p-4">
+          <p class="text-sm text-muted">Words changed by the auditor</p>
+          <p class="mt-1 text-[22px] font-semibold" id="tc"></p>
+          <p class="mt-1 text-sm text-muted" id="tt"></p>
+        </div>
+        <p class="text-sm text-muted">The same report is written as a standalone file per document (<a class="text-accent underline underline-offset-2" href="report-001-61807.html">example</a>): <span class="mono text-[13px]">python3 -m qi_audit report &lt;id&gt;</span></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Results -->
+  <section id="results" class="py-12 border-t border-line">
+    <h2 class="text-[22px] font-semibold">Measured on {{N_TEST}} held-out cases</h2>
+    <p class="mt-1 text-muted max-w-[860px]">Recall and precision come from TAB's own evaluation.py. The linkage adversary knows every annotated value of all {{POOL}} dev and test cases and ranks them with BM25 against each released text. Brackets are bootstrap 95% intervals over documents.</p>
+    <div class="mt-6 grid grid-cols-[1fr_400px] gap-6 items-start">
+      <div class="bg-white border border-line rounded-lg overflow-hidden">
+        <table class="w-full text-sm">
+          <thead><tr class="text-left text-[11px] uppercase tracking-wide text-muted border-b border-line">
+            <th class="font-medium px-4 py-2.5"></th><th class="font-medium px-3 py-2.5">Substitution only</th>
+            <th class="font-medium px-3 py-2.5">With auditor</th><th class="font-medium px-3 py-2.5">TAB annotators</th></tr></thead>
+          <tbody class="[&>tr]:border-b [&>tr]:border-line [&>tr:last-child]:border-0">
+            <tr><td class="px-4 py-2.5">Re-identified, top 1</td><td class="px-3">{{TOP1_B}} <span class="text-muted text-[13px]">({{TOP1_B_CI}})</span></td><td class="px-3 font-medium">{{TOP1_A}} <span class="text-muted text-[13px] font-normal">({{TOP1_A_CI}})</span></td><td class="px-3 text-muted">{{TOP1_G}}</td></tr>
+            <tr><td class="px-4 py-2.5">Re-identified, top 5</td><td class="px-3">{{TOP5_B}} <span class="text-muted text-[13px]">({{TOP5_B_CI}})</span></td><td class="px-3 font-medium">{{TOP5_A}} <span class="text-muted text-[13px] font-normal">({{TOP5_A_CI}})</span></td><td class="px-3 text-muted">{{TOP5_G}}</td></tr>
+            <tr><td class="px-4 py-2.5">Quasi-identifiers covered</td><td class="px-3">{{Q_B}} <span class="text-muted text-[13px]">({{Q_B_CI}})</span></td><td class="px-3 font-medium">{{Q_A}} <span class="text-muted text-[13px] font-normal">({{Q_A_CI}})</span></td><td class="px-3 text-muted">100%</td></tr>
+            <tr><td class="px-4 py-2.5">Direct identifiers covered</td><td class="px-3">{{D_B}}</td><td class="px-3 font-medium">{{D_A}}</td><td class="px-3 text-muted">100%</td></tr>
+            <tr><td class="px-4 py-2.5">Token precision</td><td class="px-3">{{P_B}}</td><td class="px-3 font-medium">{{P_A}} <span class="text-muted text-[13px] font-normal">({{P_A_CI}})</span></td><td class="px-3 text-muted">{{P_G}}</td></tr>
+            <tr><td class="px-4 py-2.5">Words changed</td><td class="px-3">{{CH_B}}</td><td class="px-3 font-medium">{{CH_A}}</td><td class="px-3 text-muted">{{CH_G}}</td></tr>
+          </tbody>
+        </table>
+        <p class="px-4 py-3 border-t border-line text-sm text-muted">Paired on the same cases, the auditor lowers top-1 re-identification by {{DROP_CI}} points and raises quasi-identifier coverage by {{GAIN_CI}} points (95% intervals). The annotators column is TAB's gold masking, a human reference.</p>
+      </div>
+      <div class="bg-white border border-line rounded-lg p-4">
+        <p class="font-medium text-sm">How far to generalise was tuned on dev only</p>
+        <p class="mt-1 text-sm text-muted">{{N_GRID}} settings. Re-identification on dev (y) against token precision (x). Chosen: the lowest re-identification with precision at or above {{FLOOR}}, which is how far TAB's own annotators agree with each other.</p>
+        <div class="mt-3">{{SCATTER}}</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Misses -->
+  <section class="py-12 border-t border-line">
+    <h2 class="text-[22px] font-semibold">What it still misses</h2>
+    <div class="mt-6 grid grid-cols-2 gap-6">
+      <div class="bg-white border border-line rounded-lg p-5">
+        <p class="font-medium text-sm">Identifier words covered, by kind</p>
+        <p class="text-sm text-muted"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-[#b9b5ab] align-middle"></span> substitution only &nbsp; <span class="inline-block w-2.5 h-2.5 rounded-sm bg-accent align-middle"></span> with auditor</p>
+        <table class="mt-3 w-full text-sm"><tbody>{{TYPE_ROWS}}</tbody></table>
+        <p class="mt-3 text-sm text-muted">Events and personal circumstances are the weak spot: they are free-form phrases, not names.</p>
+      </div>
+      <div class="bg-white border border-line rounded-lg p-5">
+        <p class="font-medium text-sm">Examples it left in</p>
+        <ul class="mt-1 text-sm">{{MISSES}}</ul>
+        <p class="mt-3 pt-3 border-t border-line text-sm text-muted">A stronger adversary that holds the full original judgments still matches {{FT_A}} of cases from the narrative alone ({{FT_B}} before, {{FT_G}} with the annotators' masking). Span-level generalisation does not defend against someone who already has the source text.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Where it fits -->
+  <section class="py-12 border-t border-line">
+    <h2 class="text-[22px] font-semibold">Where it would sit in Hardshell</h2>
+    <div class="mt-6 grid grid-cols-3 gap-5 text-sm">
+      <div class="bg-white border border-line rounded-lg p-5">
+        <p class="font-medium">1. Substitution, as today</p>
+        <p class="mt-1 text-muted">Names, IDs and dates become stand-ins. The auditor reuses the entity spans this step already found.</p>
+      </div>
+      <div class="bg-white border border-line rounded-lg p-5">
+        <p class="font-medium">2. Residual-risk audit</p>
+        <p class="mt-1 text-muted">Same provider boundary, before the request leaves. Of {{N_ALL}} changes on the test set, {{N_REGION}} places became "a place in [country]", {{N_TYPE}} organisations kept their type, {{N_BAND}} figures became ranges, {{N_CAT}} roles became categories, and {{N_SUP}} were removed outright.</p>
+      </div>
+      <div class="bg-white border border-line rounded-lg p-5">
+        <p class="font-medium">3. Evidence for the buyer</p>
+        <p class="mt-1 text-muted">A per-document report and corpus-level re-identification numbers, the kind of evidence a pseudonymisation assessment under EDPB 01/2025 asks for.</p>
+      </div>
+    </div>
+    <div class="mt-8 text-sm text-muted max-w-[900px]">
+      <p class="font-medium text-ink">Limits</p>
+      <p class="mt-1">ECHR judgments are not enterprise documents; the risk model would be retrained on a customer's own labelled sample. BM25 over known values is weaker than an LLM that reasons over clues. Spans come from heuristics and a cached spaCy model, not Hardshell's detector. Dev and test share a domain, so the corpus-learned place gazetteer is favourable here.</p>
+    </div>
+  </section>
+
+  <footer class="py-10 border-t border-line text-sm text-muted">
+    Data: Text Anonymization Benchmark (Pilán et al., 2022), Norsk Regnesentral, MIT licence; {{N_TEST}} test judgments with {{N_ANN}} annotations. Judgments of the European Court of Human Rights. Not affiliated with or endorsed by Hardshell.
+  </footer>
+</main>
+
+<script id="data" type="application/json">{{DATA}}</script>
+<script>
+  const cases = JSON.parse(document.getElementById("data").textContent);
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+  const rank = (r) => r === 1 ? "re-identified, rank 1 of {{POOL}}" : `true case ranked ${r} of {{POOL}}`;
+  const pick = $("pick");
+  for (const c of cases) {
+    const o = document.createElement("option");
+    o.value = c.id;
+    o.textContent = `${c.id}  rank ${c.rb} → ${c.ra}`;
+    pick.appendChild(o);
+  }
+  function show(id) {
+    const c = cases.find((x) => x.id === id);
+    for (const el of [$("before"), $("after")]) el.style.opacity = 0;
+    setTimeout(() => {
+      $("before").innerHTML = c.before;
+      $("after").innerHTML = c.after;
+      $("before").scrollTop = 0; $("after").scrollTop = 0;
+      for (const el of [$("before"), $("after")]) el.style.opacity = 1;
+    }, 120);
+    $("rb").textContent = rank(c.rb);
+    $("ra").textContent = rank(c.ra);
+    $("eb").textContent = c.eb.join(", ") || "nothing";
+    $("ea").textContent = c.ea.join(", ") || "nothing";
+    $("xb").textContent = c.xb.toFixed(1);
+    $("xa").textContent = c.xa.toFixed(1);
+    $("tc").textContent = `${c.tc} of ${c.tt}`;
+    $("tt").textContent = `${(100 * c.tc / c.tt).toFixed(1)}% of the words in this judgment`;
+    $("rows").innerHTML = c.rows.length ? c.rows.map(([v, k, p, n, lvl, rep]) => `
+      <tr class="border-b border-line last:border-0">
+        <td class="px-4 py-2 max-w-[220px] truncate" title="${esc(v)}">${esc(v)}</td>
+        <td class="px-3 py-2 text-muted">${esc(k)}</td>
+        <td class="px-3 py-2 text-right mono text-[13px]">${p.toFixed(2)}</td>
+        <td class="px-3 py-2 text-right mono text-[13px]">${n}</td>
+        <td class="px-4 py-2">${lvl === "kept" ? '<span class="text-muted">kept</span>' : `${esc(lvl)} → <span class="gen">${esc(rep)}</span>`}</td>
+      </tr>`).join("") : '<tr><td colspan="5" class="px-4 py-6 text-muted">Nothing left to generalise in this case.</td></tr>';
+  }
+  pick.addEventListener("change", () => show(pick.value));
+  show(cases[0].id);
+</script>
+</body>
+</html>

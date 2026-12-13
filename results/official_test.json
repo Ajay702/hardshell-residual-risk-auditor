@@ -1,0 +1,82 @@
+{
+ "official": {
+  "baseline_test": {
+   "token_recall": 0.739,
+   "token_recall_by_type": {
+    "CODE": 0.953,
+    "PERSON": 0.948,
+    "DATETIME": 0.943,
+    "ORG": 0.137,
+    "LOC": 0.144,
+    "DEM": 0.126,
+    "MISC": 0.213,
+    "QUANTITY": 0.025
+   },
+   "mention_recall": 0.69,
+   "recall_all_entities": 0.746,
+   "recall_direct_entities": 0.984,
+   "recall_quasi_entities": 0.729,
+   "token_precision": 0.889,
+   "mention_precision": 0.843,
+   "token_f1": 0.807
+  },
+  "auditor_test": {
+   "token_recall": 0.919,
+   "token_recall_by_type": {
+    "CODE": 0.978,
+    "PERSON": 0.98,
+    "DATETIME": 0.991,
+    "ORG": 0.758,
+    "LOC": 0.926,
+    "DEM": 0.548,
+    "MISC": 0.429,
+    "QUANTITY": 0.816
+   },
+   "mention_recall": 0.896,
+   "recall_all_entities": 0.913,
+   "recall_direct_entities": 0.999,
+   "recall_quasi_entities": 0.907,
+   "token_precision": 0.758,
+   "mention_precision": 0.707,
+   "token_f1": 0.831
+  }
+ },
+ "port": {
+  "baseline": {
+   "recall_direct_entities": 0.9835782195332757,
+   "recall_quasi_entities": 0.729605303541833,
+   "recall_all_entities": 0.7464465841357175,
+   "token_recall": 0.7389078498293515,
+   "token_recall_by_type": {
+    "CODE": 0.9535026001835424,
+    "PERSON": 0.9490899498812978,
+    "DATETIME": 0.9445723936741901,
+    "ORG": 0.13151323455968036,
+    "LOC": 0.14383561643835616,
+    "DEM": 0.12478632478632479,
+    "MISC": 0.1965260545905707,
+    "QUANTITY": 0.025718608169440244
+   },
+   "token_precision": 0.8888095786322818,
+   "token_f1": 0.8069562482667628
+  },
+  "auditor": {
+   "recall_direct_entities": 0.9991356957649092,
+   "recall_quasi_entities": 0.9068197164078325,
+   "recall_all_entities": 0.9129413113250803,
+   "token_recall": 0.9180336893096994,
+   "token_recall_by_type": {
+    "CODE": 0.9782808198225758,
+    "PERSON": 0.9805680119581465,
+    "DATETIME": 0.9910947336097037,
+    "ORG": 0.7586149492259031,
+    "LOC": 0.9261252446183953,
+    "DEM": 0.5458689458689459,
+    "MISC": 0.4133995037220844,
+    "QUANTITY": 0.8169440242057489
+   },
+   "token_precision": 0.7582130218283173,
+   "token_f1": 0.8305043560552513
+  }
+ }
+}
